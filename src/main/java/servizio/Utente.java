@@ -23,6 +23,14 @@ public class Utente {
         return id;
     }
 
+    public String getNome() {
+        return nome;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
     public double getCreditoInEuro() {
         return creditoInEuro;
     }

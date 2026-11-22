@@ -5,6 +5,11 @@ public abstract class Veicolo {
     protected double livelloBatteriaPercentuale;
     protected Stato stato;
 
+    public abstract double getTariffa();
+    public abstract int getMarce();
+
+    public abstract boolean haCestino();
+
     public abstract double calcolaCosto(int minuti);
     public abstract double consumoBatteriaPerMinuto();
 
