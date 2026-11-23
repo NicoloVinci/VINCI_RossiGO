@@ -22,4 +22,12 @@ public class Noleggio {
     public Utente getUtente() {
         return utente;
     }
+
+    public int getOraInizio() {
+        return orarioInizio;
+    }
+
+    public int getOraFine() {
+        return orarioFine;
+    }
 }

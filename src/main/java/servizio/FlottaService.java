@@ -1,5 +1,6 @@
 package servizio;
 
+import database.Database;
 import eccezioni.*;
 import it.kamaladafrica.codicefiscale.CodiceFiscale;
 import modello.Stato;
@@ -9,30 +10,25 @@ import java.lang.reflect.Array;
 import java.util.*;
 
 public class FlottaService {
-    private Map<String, Veicolo> veicoli;
-    private Map<String, Utente> utenti;
-    private Map<String, Noleggio> noleggiAttivi;
+    Database database = Database.getInstance();
 
-    public Collection<Veicolo> getVeicoli() {
-        return veicoli.values();
+    public String getVeicoli() throws ErroreDatabaseException {
+        return database.selectVeicoli();
     }
 
-    public Collection<Utente> getUtenti() {
-        return utenti.values();
+    public String getUtenti() throws ErroreDatabaseException {
+        return database.selectUtenti();
     }
 
-    public Collection<Noleggio> getNoleggiAttivi() {
-        return noleggiAttivi.values();
+    public String getNoleggiAttivi() throws ErroreDatabaseException {
+        return database.selectNoleggi();
     }
 
-    public FlottaService() {
-        this.veicoli = new HashMap<>();
-        this.utenti = new HashMap<>();
-        this.noleggiAttivi = new HashMap<>();
+    public FlottaService() throws ErroreDatabaseException {
     }
 
     public void registraVeicolo(Veicolo v) throws BatteriaScaricaException, VeicoloNonDisponibileException {
-        veicoli.put(v.getCodice(), v);
+        database.insertVeicolo(v.getCodice(), v);
         if(v.getLivelloBatteriaPercentuale() < 15.0) {
             mettiInRicarica(v.getCodice());
             throw new BatteriaScaricaException("Batteria < 15%, il veicolo è in ricarica.", v.getLivelloBatteriaPercentuale());

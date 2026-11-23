@@ -1,5 +1,6 @@
 package database;
 
+import eccezioni.ErroreDatabaseException;
 import modello.Stato;
 
 import java.sql.*;
@@ -8,20 +9,24 @@ public class Database {
     private static Database instance;
     private Connection connection;
 
-    private Database() throws Exception {
+    private Database() throws ErroreDatabaseException {
         String url = "jdbc:sqlite:database/rossigo.db";
-        connection = DriverManager.getConnection(url);
+        try {
+            connection = DriverManager.getConnection(url);
+        } catch (SQLException e) {
+            throw new ErroreDatabaseException("Errore nella connessione al database: " + e.getMessage());
+        }
         System.out.println("Connected to database");
     }
 
-    public static Database getInstance() throws Exception {
+    public static Database getInstance() throws ErroreDatabaseException {
         if (instance == null) {
             instance = new Database();
         }
         return instance;
     }
 
-    public String selectNoleggi() {
+    public String selectNoleggi() throws ErroreDatabaseException {
         String result = "";
 
         //Controlliamo che il database sia ancora collegato
@@ -31,8 +36,7 @@ public class Database {
                 return null;
             }
         } catch (SQLException e) {
-            System.err.println("Connection is null or invalid");
-            return null;
+            throw new ErroreDatabaseException("Connection is null or invalid");
         }
 
         String query = "SELECT * FROM noleggi";
@@ -48,14 +52,13 @@ public class Database {
 
 
         } catch (SQLException e) {
-            System.err.println("Error in query: " + query);
-            return null;
+            throw new ErroreDatabaseException("Error in query: " + query);
         }
 
         return result;
     }
 
-    public String selectUtenti() {
+    public String selectUtenti() throws ErroreDatabaseException {
         String result = "";
 
         //Controlliamo che il database sia ancora collegato
@@ -65,8 +68,7 @@ public class Database {
                 return null;
             }
         } catch (SQLException e) {
-            System.err.println("Connection is null or invalid");
-            return null;
+            throw new ErroreDatabaseException("Connection is null or invalid");
         }
 
         String query = "SELECT * FROM utenti";
@@ -83,14 +85,13 @@ public class Database {
 
 
         } catch (SQLException e) {
-            System.err.println("Error in query: " + query);
-            return null;
+            throw new ErroreDatabaseException("Error in query: " + query);
         }
 
         return result;
     }
 
-    public String selectVeicoli() {
+    public String selectVeicoli() throws ErroreDatabaseException {
         String result = "";
 
         //Controlliamo che il database sia ancora collegato
@@ -100,8 +101,7 @@ public class Database {
                 return null;
             }
         } catch (SQLException e) {
-            System.err.println("Connection is null or invalid");
-            return null;
+            throw new ErroreDatabaseException("Connection is null or invalid");
         }
 
         String query = "SELECT * FROM veicoli";
@@ -122,14 +122,13 @@ public class Database {
 
 
         } catch (SQLException e) {
-            System.err.println("Error in query: " + query);
-            return null;
+            throw new ErroreDatabaseException("Error in query: " + query);
         }
 
         return result;
     }
 
-    public boolean insertUtente(String id, String nome, String email, String codiceFiscale, double creditoInEuro) {
+    public boolean insertUtente(String id, String nome, String email, String codiceFiscale, double creditoInEuro) throws ErroreDatabaseException {
         //Controlliamo che il database sia ancora collegato
         try {
             if (connection == null || !connection.isValid(5)) {
@@ -137,8 +136,7 @@ public class Database {
                 return false;
             }
         } catch (SQLException e) {
-            System.err.println("Connection is null or invalid");
-            return false;
+            throw new ErroreDatabaseException("Connection is null or invalid");
         }
 
 
@@ -153,13 +151,8 @@ public class Database {
             statement.setString(4, codiceFiscale);
             statement.setDouble(5, creditoInEuro);
             statement.executeUpdate();
-
-
-
-
         } catch (SQLException e) {
-            System.err.println("Error in query: " + query);
-            return false;
+            throw new ErroreDatabaseException("Error in query: " + query);
         }
 
 
@@ -167,7 +160,7 @@ public class Database {
 
     }
 
-    public boolean insertVeicolo(String codice, double livelloBatteriaPercentuale, Stato stato, int marce, double tariffa, boolean haCestino, double velocitaMassima, boolean limitatoInZonaPedonale, String tipo) {
+    public boolean insertBici(String codice, double livelloBatteriaPercentuale, Stato stato, int marce, double tariffa, boolean haCestino, String tipo) throws ErroreDatabaseException {
         //Controlliamo che il database sia ancora collegato
         try {
             if (connection == null || !connection.isValid(5)) {
@@ -175,8 +168,7 @@ public class Database {
                 return false;
             }
         } catch (SQLException e) {
-            System.err.println("Connection is null or invalid");
-            return false;
+            throw new ErroreDatabaseException("Connection is null or invalid");
         }
 
 
@@ -191,17 +183,12 @@ public class Database {
             statement.setInt(4, marce);
             statement.setDouble(5, tariffa);
             statement.setBoolean(6, haCestino);
-            statement.setDouble(7, velocitaMassima);
-            statement.setBoolean(8, limitatoInZonaPedonale);
+            statement.setNull(7, Types.DOUBLE);
+            statement.setNull(8, Types.BOOLEAN);
             statement.setString(9, tipo);
             statement.executeUpdate();
-
-
-
-
         } catch (SQLException e) {
-            System.err.println("Error in query: " + query);
-            return false;
+            throw new ErroreDatabaseException("Error in query: " + query);
         }
 
 
@@ -209,7 +196,7 @@ public class Database {
 
     }
 
-    public boolean insertNoleggi(String id, String codice, int orarioInizio, int orarioFine) {
+    public boolean insertMonopattino(String codice, double livelloBatteriaPercentuale, Stato stato, double tariffa, double velocitaMassima, boolean limitatoInZonaPedonale, String tipo) throws ErroreDatabaseException {
         //Controlliamo che il database sia ancora collegato
         try {
             if (connection == null || !connection.isValid(5)) {
@@ -217,13 +204,48 @@ public class Database {
                 return false;
             }
         } catch (SQLException e) {
-            System.err.println("Connection is null or invalid");
-            return false;
+            throw new ErroreDatabaseException("Connection is null or invalid");
         }
 
 
 
-        String query = "INSERT INTO noleggi(id, codice, orarioInizio, orarioFine) VALUES ( ?, ?, ?, ?)";
+        String query = "INSERT INTO veicoli(codice, livelloBatteriaPercentuale, stato, marce, tariffa, haCestino, velocitaMassima, limitatoInZonaPedonale, tipo) VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+        try {
+            PreparedStatement statement = connection.prepareStatement(query);
+            statement.setString(1, codice);
+            statement.setDouble(2, livelloBatteriaPercentuale);
+            statement.setString(3, stato.toString());
+            statement.setNull(4, Types.INTEGER);
+            statement.setDouble(5, tariffa);
+            statement.setNull(6, Types.BOOLEAN);
+            statement.setDouble(7, velocitaMassima);
+            statement.setBoolean(8, limitatoInZonaPedonale);
+            statement.setString(9, tipo);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new ErroreDatabaseException("Error in query: " + query);
+        }
+
+
+        return true;
+
+    }
+
+    public boolean insertNoleggio(String id, String codice, int orarioInizio, int orarioFine) throws ErroreDatabaseException {
+        //Controlliamo che il database sia ancora collegato
+        try {
+            if (connection == null || !connection.isValid(5)) {
+                System.err.println("Connection is null or invalid");
+                return false;
+            }
+        } catch (SQLException e) {
+            throw new ErroreDatabaseException("Connection is null or invalid");
+        }
+
+
+
+        String query = "INSERT INTO noleggi(idUtente, codiceVeicolo, orarioInizio, orarioFine) VALUES ( ?, ?, ?, ?)";
 
         try {
             PreparedStatement statement = connection.prepareStatement(query);
@@ -237,8 +259,7 @@ public class Database {
 
 
         } catch (SQLException e) {
-            System.err.println("Error in query: " + query);
-            return false;
+            throw new ErroreDatabaseException("Error in query: " + query);
         }
 
 
@@ -246,18 +267,17 @@ public class Database {
 
     }
 
-    public String selectVeicolo(String codiceVeicolo) {
+    public String selectVeicolo(String codiceVeicolo) throws ErroreDatabaseException {
         String result = "";
 
         //Controlliamo che il database sia ancora collegato
         try {
             if (connection == null || !connection.isValid(5)) {
                 System.err.println("Connection is null or invalid");
-                return null;
+                throw new ErroreDatabaseException("Connection is null or invalid");
             }
         } catch (SQLException e) {
-            System.err.println("Connection is null or invalid");
-            return null;
+            throw new ErroreDatabaseException("Connection is null or invalid");
         }
 
         String query = "SELECT * FROM veicoli WHERE codice = ?";
@@ -280,13 +300,13 @@ public class Database {
 
         } catch (SQLException e) {
             System.err.println("Error in query: " + query);
-            return null;
+            throw new ErroreDatabaseException("Error in query: " + query);
         }
 
         return result;
     }
 
-    public String selectUtente(String idUtente) {
+    public String selectUtente(String idUtente) throws ErroreDatabaseException {
         String result = "";
 
         //Controlliamo che il database sia ancora collegato
@@ -296,8 +316,7 @@ public class Database {
                 return null;
             }
         } catch (SQLException e) {
-            System.err.println("Connection is null or invalid");
-            return null;
+            throw new ErroreDatabaseException("Connection is null or invalid");
         }
 
         String query = "SELECT * FROM utenti WHERE id = ?";
@@ -316,13 +335,13 @@ public class Database {
 
         } catch (SQLException e) {
             System.err.println("Error in query: " + query);
-            return null;
+            throw new ErroreDatabaseException("Error in query: " + query);
         }
 
         return result;
     }
 
-    public String selectNoleggio(String idUtente, String codiceVeicolo) {
+    public String selectNoleggio(String idUtente, String codiceVeicolo) throws ErroreDatabaseException {
         String result = "";
 
         //Controlliamo che il database sia ancora collegato
@@ -332,8 +351,7 @@ public class Database {
                 return null;
             }
         } catch (SQLException e) {
-            System.err.println("Connection is null or invalid");
-            return null;
+            throw new ErroreDatabaseException("Connection is null or invalid");
         }
 
         String query = "SELECT * FROM noleggi WHERE id = ? AND codice = ?";
@@ -351,8 +369,7 @@ public class Database {
 
 
         } catch (SQLException e) {
-            System.err.println("Error in query: " + query);
-            return null;
+            throw new ErroreDatabaseException("Error in query: " + query);
         }
 
         return result;

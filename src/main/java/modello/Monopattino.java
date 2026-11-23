@@ -15,6 +15,25 @@ public class Monopattino extends Veicolo {
         return limitatoInZonaPedonale;
     }
 
+    public double getVelocitaMassima() {
+        return velocitaMassima;
+    }
+
+    @Override
+    public double getTariffa() {
+        return tariffa;
+    }
+
+    @Override
+    public int getMarce() {
+        return 0;
+    }
+
+    @Override
+    public boolean haCestino() {
+        return false;
+    }
+
     @Override
     public double calcolaCosto(int minuti) {
         return minuti * tariffa;
