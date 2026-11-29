@@ -1,20 +1,18 @@
 package eccezioni;
 
-import servizio.Utente;
-
 public class UtenteNonTrovatoException extends RossiGoException {
-    private final Utente utente;
+    private final String idUtente;
 
-    public UtenteNonTrovatoException(String message, Utente utente) {
+    public UtenteNonTrovatoException(String message, String idUtente) {
         super(message);
-        this.utente = utente;
+        this.idUtente = idUtente;
     }
-    public UtenteNonTrovatoException(String message, Utente utente, Throwable cause) {
+    public UtenteNonTrovatoException(String message, Throwable cause, String idUtente) {
         super(message, cause);
-        this.utente = utente;
+        this.idUtente = idUtente;
     }
 
-    public Utente getUtente() {
-        return utente;
+    public String getIdUtente() {
+        return idUtente;
     }
 }

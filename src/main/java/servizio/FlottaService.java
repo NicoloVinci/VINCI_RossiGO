@@ -3,39 +3,51 @@ package servizio;
 import database.Database;
 import eccezioni.*;
 import it.kamaladafrica.codicefiscale.CodiceFiscale;
+import modello.Noleggio;
 import modello.Stato;
+import modello.Utente;
 import modello.Veicolo;
 
-import java.lang.reflect.Array;
+import java.time.LocalTime;
 import java.util.*;
 
 public class FlottaService {
-    Database database = Database.getInstance();
 
-    public String getVeicoli() throws ErroreDatabaseException {
-        return database.selectVeicoli();
+    Database db = Database.getInstance();
+
+    private Map<String, Veicolo> veicoli;
+    private Map<String, Utente> utenti;
+    private Map<String, Noleggio> noleggiAttivi;
+
+    private static FlottaService instance;
+
+    public Map<String, Veicolo> getVeicoli() {
+        return veicoli;
     }
 
-    public String getUtenti() throws ErroreDatabaseException {
-        return database.selectUtenti();
+    public Map<String, Utente> getUtenti() {
+        return utenti;
     }
 
-    public String getNoleggiAttivi() throws ErroreDatabaseException {
-        return database.selectNoleggi();
+    public Map<String, Noleggio> getNoleggiAttivi() {
+        return noleggiAttivi;
     }
 
-    public FlottaService() throws ErroreDatabaseException {
+    private FlottaService() throws ErroreDatabaseException {
+        this.veicoli = new HashMap<>();
+        this.utenti = new HashMap<>();
+        this.noleggiAttivi = new HashMap<>();
     }
 
-    public void registraVeicolo(Veicolo v) throws BatteriaScaricaException, VeicoloNonDisponibileException {
-        database.insertVeicolo(v.getCodice(), v);
-        if(v.getLivelloBatteriaPercentuale() < 15.0) {
-            mettiInRicarica(v.getCodice());
-            throw new BatteriaScaricaException("Batteria < 15%, il veicolo è in ricarica.", v.getLivelloBatteriaPercentuale());
+    public static FlottaService getInstance() throws ErroreDatabaseException {
+        if (instance == null) {
+            instance = new FlottaService();
         }
-        if(v.getStato() == Stato.IN_USO || v.getStato() == Stato.IN_RICARICA) {
-            throw new VeicoloNonDisponibileException("Veicolo attualmente in uso o in ricarica, impossibile registrarlo per un nuovo noleggio.", v);
-        }
+        return instance;
+    }
+
+    public void registraVeicolo(Veicolo v) {
+        veicoli.put(v.getCodice(), v);
     }
 
     public void registraUtente(Utente u) throws CodiceFiscaleNonValidoException {
@@ -48,10 +60,13 @@ public class FlottaService {
         this.utenti.put(u.getId(), u);
     }
 
-    public void sbloccaVeicolo(String codice, String idUtente, int oraInizio, int oraFine) throws VeicoloNonDisponibileException, BatteriaScaricaException, CreditoInsufficienteException, UtenteNonTrovatoException {
+    public void sbloccaVeicolo(String codice, String idUtente) throws VeicoloNonDisponibileException, BatteriaScaricaException, CreditoInsufficienteException, UtenteNonTrovatoException {
+        if(!veicoli.containsKey(codice)) {
+            throw new VeicoloNonDisponibileException("Veicolo inesistente.", null);
+        }
         Utente utente = utenti.get(idUtente);
         if(utente == null) {
-            throw new UtenteNonTrovatoException("Utente inesistente.", utente);
+            throw new UtenteNonTrovatoException("Utente inesistente.", idUtente);
         }
         if(utente.getCreditoInEuro() < 1.0) {
             throw new CreditoInsufficienteException("Credito non sufficiente per sbloccare il veicolo.", utente.getCreditoInEuro());
@@ -60,25 +75,31 @@ public class FlottaService {
         if(veicolo.getStato() == Stato.IN_RICARICA) {
             throw new VeicoloNonDisponibileException("Veicolo attualmente in ricarica, impossibile sbloccarlo.", veicolo);
         }
-        if(veicolo.getStato() == Stato.LIBERO) {
-            if(veicolo.getLivelloBatteriaPercentuale() >= 15.0) {
-                veicolo.setStato(Stato.IN_USO);
-                noleggiAttivi.put(codice, new Noleggio(utente, veicolo, oraInizio, oraFine));
-            } else {
-                mettiInRicarica(veicolo.getCodice());
-                throw new BatteriaScaricaException("Batteria < 15%, il veicolo è in ricarica.", veicolo.getLivelloBatteriaPercentuale());
-            }
+        if (veicolo.getStato() != Stato.LIBERO) {
+            throw new VeicoloNonDisponibileException("Veicolo non disponibile per il noleggio.", veicolo);
         }
+        if (veicolo.getLivelloBatteriaPercentuale() < 15.0) {
+            mettiInRicarica(veicolo.getCodice());
+            throw new BatteriaScaricaException("Batteria < 15%, il veicolo è in ricarica.", veicolo.getLivelloBatteriaPercentuale());
+        }
+        veicolo.setStato(Stato.IN_USO);
+        noleggiAttivi.put(codice, new Noleggio(utente, veicolo, LocalTime.now().toSecondOfDay() / 60, -1));
+
     }
 
-    public void terminaNoleggio(String codice, int minutiUsati) throws VeicoloNonDisponibileException, CreditoInsufficienteException, BatteriaScaricaException, UtenteNonTrovatoException {
+    public void terminaNoleggio(String codice, int minutiUsati) throws CreditoInsufficienteException, BatteriaScaricaException, VeicoloNonDisponibileException, ErroreDatabaseException {
+        if(!noleggiAttivi.containsKey(codice)) {
+            throw new IllegalArgumentException("Nessun noleggio attivo per il veicolo con codice: " + codice);
+        }
         Noleggio noleggio = noleggiAttivi.get(codice);
-        noleggio.getVeicolo().setLivelloBatteriaPercentuale(noleggio.getVeicolo().getLivelloBatteriaPercentuale() - (minutiUsati * noleggio.getVeicolo().consumoBatteriaPerMinuto()));
+        noleggio.setOraFine(noleggio.getOraInizio() + minutiUsati);
         double costoTotale = noleggio.getVeicolo().calcolaCosto(minutiUsati) + 1.0;
         if(noleggio.getUtente().getCreditoInEuro() < costoTotale) {
-            throw new CreditoInsufficienteException("Credito non sufficiente per sbloccare il veicolo.", noleggio.getUtente().getCreditoInEuro());
+            throw new CreditoInsufficienteException("Credito insufficiente per terminare il noleggio.", noleggio.getUtente().getCreditoInEuro());
         } else {
+            db.deleteNoleggio(noleggio.getUtente().getId(), noleggio.getVeicolo().getCodice());
             noleggiAttivi.remove(codice);
+            noleggio.getVeicolo().setLivelloBatteriaPercentuale(Math.max(0, noleggio.getVeicolo().getLivelloBatteriaPercentuale() - ((minutiUsati) * noleggio.getVeicolo().consumoBatteriaPerMinuto())));
             noleggio.getUtente().setCreditoInEuro(noleggio.getUtente().getCreditoInEuro() - costoTotale);
             if(noleggio.getVeicolo().getLivelloBatteriaPercentuale() >= 15.0) {
                 noleggio.getVeicolo().setStato(Stato.LIBERO);
@@ -89,7 +110,10 @@ public class FlottaService {
         }
     }
 
-    public void mettiInRicarica(String codice) {
+    public void mettiInRicarica(String codice) throws VeicoloNonDisponibileException {
+        if(!veicoli.containsKey(codice)) {
+            throw new VeicoloNonDisponibileException("Veicolo inesistente con codice: " + codice, null);
+        }
         veicoli.get(codice).setStato(Stato.IN_RICARICA);
     }
 }

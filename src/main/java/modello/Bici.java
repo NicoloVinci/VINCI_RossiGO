@@ -16,20 +16,13 @@ public class Bici extends Veicolo {
     public boolean isHaCestino() {
         return haCestino;
     }
-
-    @Override
-    public double getTariffa() {
-        return tariffa;
-    }
-
-    @Override
     public int getMarce() {
         return marce;
     }
 
     @Override
-    public boolean haCestino() {
-        return haCestino;
+    public double getTariffa() {
+        return tariffa;
     }
 
     @Override
@@ -39,6 +32,6 @@ public class Bici extends Veicolo {
 
     @Override
     public double consumoBatteriaPerMinuto() {
-        return 5.0;
+        return 0.5;
     }
 }

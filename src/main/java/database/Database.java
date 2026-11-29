@@ -1,22 +1,74 @@
 package database;
 
 import eccezioni.ErroreDatabaseException;
+import modello.Bici;
+import modello.Monopattino;
 import modello.Stato;
+import modello.Veicolo;
+import servizio.FlottaService;
+import modello.Noleggio;
+import modello.Utente;
 
 import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
 
 public class Database {
     private static Database instance;
-    private Connection connection;
+    private final Connection connection;
 
     private Database() throws ErroreDatabaseException {
         String url = "jdbc:sqlite:database/rossigo.db";
         try {
+            java.nio.file.Files.createDirectories(java.nio.file.Paths.get("database"));
             connection = DriverManager.getConnection(url);
-        } catch (SQLException e) {
-            throw new ErroreDatabaseException("Errore nella connessione al database: " + e.getMessage());
+            creaTabelle();
+        } catch (SQLException | java.io.IOException e) {
+            throw new ErroreDatabaseException("Errore nella connessione al database.", e);
         }
         System.out.println("Connected to database");
+    }
+
+    private void creaTabelle() throws SQLException {
+        String sqlUtenti = """
+            CREATE TABLE IF NOT EXISTS utenti (
+                id TEXT PRIMARY KEY,
+                nome TEXT NOT NULL,
+                email TEXT NOT NULL,
+                codiceFiscale TEXT NOT NULL,
+                creditoInEuro REAL NOT NULL
+            );
+            """;
+
+        String sqlVeicoli = """
+            CREATE TABLE IF NOT EXISTS veicoli (
+                codice TEXT PRIMARY KEY,
+                livelloBatteriaPercentuale REAL NOT NULL,
+                stato TEXT NOT NULL,
+                marce INTEGER,
+                tariffa REAL NOT NULL,
+                haCestino INTEGER,
+                velocitaMassima REAL,
+                limitatoInZonaPedonale INTEGER,
+                tipo TEXT NOT NULL
+            )
+            """;
+
+        String sqlNoleggi = """
+            CREATE TABLE IF NOT EXISTS noleggi (
+                idUtente TEXT NOT NULL REFERENCES utenti(id),
+                codiceVeicolo TEXT REFERENCES veicoli(codice),
+                orarioInizio INTEGER NOT NULL,
+                orarioFine INTEGER NOT NULL,
+                PRIMARY KEY(idUtente, codiceVeicolo)
+            )
+            """;
+
+        try (Statement stmt = connection.createStatement()) {
+            stmt.execute(sqlUtenti);
+            stmt.execute(sqlVeicoli);
+            stmt.execute(sqlNoleggi);
+        }
     }
 
     public static Database getInstance() throws ErroreDatabaseException {
@@ -26,61 +78,62 @@ public class Database {
         return instance;
     }
 
-    public String selectNoleggi() throws ErroreDatabaseException {
-        String result = "";
-
+    public List<Noleggio> selectNoleggi() throws ErroreDatabaseException {
+        List<Noleggio> noleggiAttivi = new ArrayList<>();
+        FlottaService flotta = FlottaService.getInstance();
         //Controlliamo che il database sia ancora collegato
         try {
             if (connection == null || !connection.isValid(5)) {
-                System.err.println("Connection is null or invalid");
-                return null;
+                throw new ErroreDatabaseException("Connection is null or invalid");
             }
         } catch (SQLException e) {
             throw new ErroreDatabaseException("Connection is null or invalid");
         }
 
         String query = "SELECT * FROM noleggi";
-        try {
-            PreparedStatement statement = connection.prepareStatement(query);
+        try (PreparedStatement statement = connection.prepareStatement(query)){
             ResultSet rs = statement.executeQuery();
             while (rs.next()) {
-                result += rs.getString("utente") + "\t";
-                result += rs.getString("veicolo") + "\t";
-                result += rs.getInt("orarioInizio") + "\t";
-                result += rs.getInt("orarioFine") + "\n";
+                Noleggio noleggio = new Noleggio(
+                        flotta.getUtenti().get(rs.getString("idUtente")),
+                        flotta.getVeicoli().get(rs.getString("codiceVeicolo")),
+                        rs.getInt("orarioInizio"),
+                        rs.getInt("orarioFine")
+                );
+                noleggiAttivi.add(noleggio);
             }
 
 
         } catch (SQLException e) {
             throw new ErroreDatabaseException("Error in query: " + query);
         }
-
-        return result;
+        return noleggiAttivi;
     }
 
-    public String selectUtenti() throws ErroreDatabaseException {
-        String result = "";
+    public List<Utente> selectUtenti() throws ErroreDatabaseException {
+        List<Utente> utentiAttivi = new ArrayList<>();
 
         //Controlliamo che il database sia ancora collegato
         try {
             if (connection == null || !connection.isValid(5)) {
-                System.err.println("Connection is null or invalid");
-                return null;
+                throw new ErroreDatabaseException("Connection is null or invalid");
             }
         } catch (SQLException e) {
             throw new ErroreDatabaseException("Connection is null or invalid");
         }
 
         String query = "SELECT * FROM utenti";
-        try {
-            PreparedStatement statement = connection.prepareStatement(query);
+        try (PreparedStatement statement = connection.prepareStatement(query)){
             ResultSet rs = statement.executeQuery();
             while (rs.next()) {
-                result += rs.getString("id") + "\t";
-                result += rs.getString("nome") + "\t";
-                result += rs.getString("email") + "\t";
-                result += rs.getString("codiceFiscale") + "\n";
-                result += rs.getDouble("creditoInEuro") + "\n";
+                Utente utente = new Utente(
+                        rs.getString("id"),
+                        rs.getString("nome"),
+                        rs.getString("email"),
+                        rs.getString("codiceFiscale"),
+                        rs.getDouble("creditoInEuro")
+                );
+                utentiAttivi.add(utente);
             }
 
 
@@ -88,36 +141,44 @@ public class Database {
             throw new ErroreDatabaseException("Error in query: " + query);
         }
 
-        return result;
+        return utentiAttivi;
     }
 
-    public String selectVeicoli() throws ErroreDatabaseException {
-        String result = "";
-
+    public List<Veicolo> selectVeicoli() throws ErroreDatabaseException {
+        List<Veicolo> veicoliAttivi = new ArrayList<>();
         //Controlliamo che il database sia ancora collegato
         try {
             if (connection == null || !connection.isValid(5)) {
-                System.err.println("Connection is null or invalid");
-                return null;
+                throw new ErroreDatabaseException("Connection is null or invalid");
             }
         } catch (SQLException e) {
             throw new ErroreDatabaseException("Connection is null or invalid");
         }
 
         String query = "SELECT * FROM veicoli";
-        try {
-            PreparedStatement statement = connection.prepareStatement(query);
+        try (PreparedStatement statement = connection.prepareStatement(query)) {
             ResultSet rs = statement.executeQuery();
             while (rs.next()) {
-                result += rs.getString("codice") + "\t";
-                result += rs.getDouble("livelloBatteriaPercentuale") + "\t";
-                result += rs.getString("stato") + "\t";
-                result += rs.getInt("marce") + "\n";
-                result += rs.getDouble("tariffa") + "\n";
-                result += rs.getBoolean("haCestino") + "\n";
-                result += rs.getDouble("velocitaMassima") + "\n";
-                result += rs.getBoolean("limitatoInZonaPedonale") + "\n";
-                result += rs.getString("tipo") + "\n";
+                String tipo = rs.getString("tipo");
+                if (tipo.equals("Bici")) {
+                    Bici bici = new Bici(
+                            rs.getString("codice"),
+                            rs.getDouble("livelloBatteriaPercentuale"),
+                            Stato.valueOf(rs.getString("stato")),
+                            rs.getInt("marce"),
+                            rs.getBoolean("haCestino")
+                    );
+                    veicoliAttivi.add(bici);
+                } else if (tipo.equals("Monopattino")) {
+                    Monopattino monopattino = new Monopattino(
+                            rs.getString("codice"),
+                            rs.getDouble("livelloBatteriaPercentuale"),
+                            Stato.valueOf(rs.getString("stato")),
+                            rs.getBoolean("limitatoInZonaPedonale"),
+                            rs.getDouble("velocitaMassima")
+                    );
+                    veicoliAttivi.add(monopattino);
+                }
             }
 
 
@@ -125,15 +186,14 @@ public class Database {
             throw new ErroreDatabaseException("Error in query: " + query);
         }
 
-        return result;
+        return veicoliAttivi;
     }
 
     public boolean insertUtente(String id, String nome, String email, String codiceFiscale, double creditoInEuro) throws ErroreDatabaseException {
         //Controlliamo che il database sia ancora collegato
         try {
             if (connection == null || !connection.isValid(5)) {
-                System.err.println("Connection is null or invalid");
-                return false;
+                throw new ErroreDatabaseException("Connection is null or invalid");
             }
         } catch (SQLException e) {
             throw new ErroreDatabaseException("Connection is null or invalid");
@@ -141,10 +201,10 @@ public class Database {
 
 
 
-        String query = "INSERT INTO utenti(id, nome, email, codiceFiscale, creditoInEuro) VALUES ( ?, ?, ?, ?, ?)";
 
-        try {
-            PreparedStatement statement = connection.prepareStatement(query);
+        String query = "INSERT OR REPLACE INTO utenti(id, nome, email, codiceFiscale, creditoInEuro) VALUES ( ?, ?, ?, ?, ?)";
+
+        try (PreparedStatement statement = connection.prepareStatement(query)){
             statement.setString(1, id);
             statement.setString(2, nome);
             statement.setString(3, email);
@@ -160,219 +220,111 @@ public class Database {
 
     }
 
-    public boolean insertBici(String codice, double livelloBatteriaPercentuale, Stato stato, int marce, double tariffa, boolean haCestino, String tipo) throws ErroreDatabaseException {
+    public boolean insertVeicolo(Veicolo v) throws ErroreDatabaseException {
         //Controlliamo che il database sia ancora collegato
         try {
             if (connection == null || !connection.isValid(5)) {
-                System.err.println("Connection is null or invalid");
-                return false;
-            }
-        } catch (SQLException e) {
-            throw new ErroreDatabaseException("Connection is null or invalid");
-        }
-
-
-
-        String query = "INSERT INTO veicoli(codice, livelloBatteriaPercentuale, stato, marce, tariffa, haCestino, velocitaMassima, limitatoInZonaPedonale, tipo) VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-
-        try {
-            PreparedStatement statement = connection.prepareStatement(query);
-            statement.setString(1, codice);
-            statement.setDouble(2, livelloBatteriaPercentuale);
-            statement.setString(3, stato.toString());
-            statement.setInt(4, marce);
-            statement.setDouble(5, tariffa);
-            statement.setBoolean(6, haCestino);
-            statement.setNull(7, Types.DOUBLE);
-            statement.setNull(8, Types.BOOLEAN);
-            statement.setString(9, tipo);
-            statement.executeUpdate();
-        } catch (SQLException e) {
-            throw new ErroreDatabaseException("Error in query: " + query);
-        }
-
-
-        return true;
-
-    }
-
-    public boolean insertMonopattino(String codice, double livelloBatteriaPercentuale, Stato stato, double tariffa, double velocitaMassima, boolean limitatoInZonaPedonale, String tipo) throws ErroreDatabaseException {
-        //Controlliamo che il database sia ancora collegato
-        try {
-            if (connection == null || !connection.isValid(5)) {
-                System.err.println("Connection is null or invalid");
-                return false;
-            }
-        } catch (SQLException e) {
-            throw new ErroreDatabaseException("Connection is null or invalid");
-        }
-
-
-
-        String query = "INSERT INTO veicoli(codice, livelloBatteriaPercentuale, stato, marce, tariffa, haCestino, velocitaMassima, limitatoInZonaPedonale, tipo) VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-
-        try {
-            PreparedStatement statement = connection.prepareStatement(query);
-            statement.setString(1, codice);
-            statement.setDouble(2, livelloBatteriaPercentuale);
-            statement.setString(3, stato.toString());
-            statement.setNull(4, Types.INTEGER);
-            statement.setDouble(5, tariffa);
-            statement.setNull(6, Types.BOOLEAN);
-            statement.setDouble(7, velocitaMassima);
-            statement.setBoolean(8, limitatoInZonaPedonale);
-            statement.setString(9, tipo);
-            statement.executeUpdate();
-        } catch (SQLException e) {
-            throw new ErroreDatabaseException("Error in query: " + query);
-        }
-
-
-        return true;
-
-    }
-
-    public boolean insertNoleggio(String id, String codice, int orarioInizio, int orarioFine) throws ErroreDatabaseException {
-        //Controlliamo che il database sia ancora collegato
-        try {
-            if (connection == null || !connection.isValid(5)) {
-                System.err.println("Connection is null or invalid");
-                return false;
-            }
-        } catch (SQLException e) {
-            throw new ErroreDatabaseException("Connection is null or invalid");
-        }
-
-
-
-        String query = "INSERT INTO noleggi(idUtente, codiceVeicolo, orarioInizio, orarioFine) VALUES ( ?, ?, ?, ?)";
-
-        try {
-            PreparedStatement statement = connection.prepareStatement(query);
-            statement.setString(1, id);
-            statement.setString(2, codice);
-            statement.setInt(3, orarioInizio);
-            statement.setInt(4, orarioFine);
-            statement.executeUpdate();
-
-
-
-
-        } catch (SQLException e) {
-            throw new ErroreDatabaseException("Error in query: " + query);
-        }
-
-
-        return true;
-
-    }
-
-    public String selectVeicolo(String codiceVeicolo) throws ErroreDatabaseException {
-        String result = "";
-
-        //Controlliamo che il database sia ancora collegato
-        try {
-            if (connection == null || !connection.isValid(5)) {
-                System.err.println("Connection is null or invalid");
                 throw new ErroreDatabaseException("Connection is null or invalid");
             }
         } catch (SQLException e) {
             throw new ErroreDatabaseException("Connection is null or invalid");
         }
 
-        String query = "SELECT * FROM veicoli WHERE codice = ?";
-        try {
-            PreparedStatement statement = connection.prepareStatement(query);
-            statement.setString(1, codiceVeicolo);
-            ResultSet rs = statement.executeQuery();
-            while (rs.next()) {
-                result += rs.getString("codice") + "\t";
-                result += rs.getDouble("livelloBatteriaPercentuale") + "\t";
-                result += rs.getString("stato") + "\t";
-                result += rs.getInt("marce") + "\n";
-                result += rs.getDouble("tariffa") + "\n";
-                result += rs.getBoolean("haCestino") + "\n";
-                result += rs.getDouble("velocitaMassima") + "\n";
-                result += rs.getBoolean("limitatoInZonaPedonale") + "\n";
-                result += rs.getString("tipo") + "\n";
+        if(v instanceof Monopattino monopattino){
+            String query = "INSERT OR REPLACE INTO veicoli(codice, livelloBatteriaPercentuale, stato, marce, tariffa, haCestino, velocitaMassima, limitatoInZonaPedonale, tipo) VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+            try {
+                try (PreparedStatement statement = connection.prepareStatement(query)) {
+                    statement.setString(1, monopattino.getCodice());
+                    statement.setDouble(2, monopattino.getLivelloBatteriaPercentuale());
+                    statement.setString(3, monopattino.getStato().toString());
+                    statement.setNull(4, Types.INTEGER);
+                    statement.setDouble(5, monopattino.getTariffa());
+                    statement.setNull(6, Types.BOOLEAN);
+                    statement.setDouble(7, monopattino.getVelocitaMassima());
+                    statement.setBoolean(8, monopattino.isLimitatoInZonaPedonale());
+                    statement.setString(9, "Monopattino");
+                    statement.executeUpdate();
+                }
+            } catch (SQLException e) {
+                throw new ErroreDatabaseException("Error in query: " + query);
             }
+            return true;
+        } else if(v instanceof Bici bici){
+            String query = "INSERT OR REPLACE INTO veicoli(codice, livelloBatteriaPercentuale, stato, marce, tariffa, haCestino, velocitaMassima, limitatoInZonaPedonale, tipo) VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
-
-        } catch (SQLException e) {
-            System.err.println("Error in query: " + query);
-            throw new ErroreDatabaseException("Error in query: " + query);
+            try {
+                try (PreparedStatement statement = connection.prepareStatement(query)) {
+                    statement.setString(1, bici.getCodice());
+                    statement.setDouble(2, bici.getLivelloBatteriaPercentuale());
+                    statement.setString(3, bici.getStato().toString());
+                    statement.setInt(4, bici.getMarce());
+                    statement.setDouble(5, bici.getTariffa());
+                    statement.setBoolean(6, bici.isHaCestino());
+                    statement.setNull(7, Types.DOUBLE);
+                    statement.setNull(8, Types.BOOLEAN);
+                    statement.setString(9, "Bici");
+                    statement.executeUpdate();
+                }
+            } catch (SQLException e) {
+                throw new ErroreDatabaseException("Error in query: " + query);
+            }
+            return true;
+        } else {
+            throw new ErroreDatabaseException("Veicolo non riconosciuto.");
         }
-
-        return result;
     }
 
-    public String selectUtente(String idUtente) throws ErroreDatabaseException {
-        String result = "";
-
+    public boolean insertNoleggio(String id, String codice, int orarioInizio, int orarioFine) throws ErroreDatabaseException {
         //Controlliamo che il database sia ancora collegato
         try {
             if (connection == null || !connection.isValid(5)) {
-                System.err.println("Connection is null or invalid");
-                return null;
+                throw new ErroreDatabaseException("Connection is null or invalid");
             }
         } catch (SQLException e) {
             throw new ErroreDatabaseException("Connection is null or invalid");
         }
 
-        String query = "SELECT * FROM utenti WHERE id = ?";
-        try {
-            PreparedStatement statement = connection.prepareStatement(query);
-            statement.setString(1, idUtente);
-            ResultSet rs = statement.executeQuery();
-            while (rs.next()) {
-                result += rs.getString("id") + "\t";
-                result += rs.getString("nome") + "\t";
-                result += rs.getString("email") + "\t";
-                result += rs.getString("codiceFiscale") + "\n";
-                result += rs.getDouble("creditoInEuro") + "\n";
-            }
 
 
+
+        String query = "INSERT OR REPLACE INTO noleggi(idUtente, codiceVeicolo, orarioInizio, orarioFine) VALUES ( ?, ?, ?, ?)";
+
+        try (PreparedStatement statement = connection.prepareStatement(query)) {
+            statement.setString(1, id);
+            statement.setString(2, codice);
+            statement.setInt(3, orarioInizio);
+            statement.setInt(4, orarioFine);
+            statement.executeUpdate();
         } catch (SQLException e) {
-            System.err.println("Error in query: " + query);
             throw new ErroreDatabaseException("Error in query: " + query);
         }
 
-        return result;
+
+        return true;
+
     }
 
-    public String selectNoleggio(String idUtente, String codiceVeicolo) throws ErroreDatabaseException {
-        String result = "";
-
+    public boolean deleteNoleggio(String idUtente, String codiceVeicolo) throws ErroreDatabaseException {
         //Controlliamo che il database sia ancora collegato
         try {
             if (connection == null || !connection.isValid(5)) {
-                System.err.println("Connection is null or invalid");
-                return null;
+                throw new ErroreDatabaseException("Connection is null or invalid");
             }
         } catch (SQLException e) {
             throw new ErroreDatabaseException("Connection is null or invalid");
         }
 
-        String query = "SELECT * FROM noleggi WHERE id = ? AND codice = ?";
-        try {
-            PreparedStatement statement = connection.prepareStatement(query);
+        String query = "DELETE FROM noleggi WHERE idUtente = ? AND codiceVeicolo = ?";
+
+        try (PreparedStatement statement = connection.prepareStatement(query)) {
             statement.setString(1, idUtente);
             statement.setString(2, codiceVeicolo);
-            ResultSet rs = statement.executeQuery();
-            while (rs.next()) {
-                result += rs.getString("utente") + "\t";
-                result += rs.getString("veicolo") + "\t";
-                result += rs.getInt("orarioInizio") + "\t";
-                result += rs.getInt("orarioFine") + "\n";
-            }
-
-
+            statement.executeUpdate();
         } catch (SQLException e) {
             throw new ErroreDatabaseException("Error in query: " + query);
         }
 
-        return result;
+        return true;
     }
-
 }

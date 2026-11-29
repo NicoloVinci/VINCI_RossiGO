@@ -1,11 +1,9 @@
-package servizio;
-
-import modello.Veicolo;
+package modello;
 
 public class Noleggio {
-    private Utente utente;
-    private Veicolo veicolo;
-    private int orarioInizio;
+    private final Utente utente;
+    private final Veicolo veicolo;
+    private final int orarioInizio;
     private int orarioFine;
 
     public Noleggio(Utente utente, Veicolo veicolo, int orarioInizio, int orarioFine) {
@@ -29,5 +27,9 @@ public class Noleggio {
 
     public int getOraFine() {
         return orarioFine;
+    }
+
+    public void setOraFine(int orarioFine) {
+        this.orarioFine = orarioFine;
     }
 }

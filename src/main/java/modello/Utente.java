@@ -1,13 +1,17 @@
-package servizio;
+package modello;
+
+import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Validate;
 
 public class Utente {
-    private String id;
-    private String nome;
-    private String email;
-    private String codiceFiscale;
+    private final String id;
+    private final String nome;
+    private final String email;
+    private final String codiceFiscale;
     private double creditoInEuro;
 
     public Utente(String id, String nome, String email, String codiceFiscale, double creditoInEuro) {
+        Validate.isTrue(!StringUtils.isBlank(nome), "Il nome non può essere vuoto");
         this.id = id;
         this.nome = nome;
         this.email = email;

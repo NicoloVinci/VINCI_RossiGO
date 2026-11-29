@@ -1,14 +1,13 @@
 package modello;
 
+import org.apache.commons.lang3.Validate;
+
 public abstract class Veicolo {
     protected String codice;
     protected double livelloBatteriaPercentuale;
     protected Stato stato;
 
     public abstract double getTariffa();
-    public abstract int getMarce();
-
-    public abstract boolean haCestino();
 
     public abstract double calcolaCosto(int minuti);
     public abstract double consumoBatteriaPerMinuto();
@@ -34,6 +33,7 @@ public abstract class Veicolo {
     }
 
     public Veicolo(String codice, double livelloBatteriaPercentuale, Stato stato) {
+        Validate.isTrue(codice != null && codice.matches("(BK|SC)-\\d{4}"), "Formato codice non valido");
         this.codice = codice;
         this.livelloBatteriaPercentuale = livelloBatteriaPercentuale;
         this.stato = stato;

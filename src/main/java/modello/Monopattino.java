@@ -1,7 +1,7 @@
 package modello;
 
 public class Monopattino extends Veicolo {
-    private double velocitaMassima;
+    private final double velocitaMassima;
     private final double tariffa = 0.25;
     private final boolean limitatoInZonaPedonale;
 
@@ -25,22 +25,12 @@ public class Monopattino extends Veicolo {
     }
 
     @Override
-    public int getMarce() {
-        return 0;
-    }
-
-    @Override
-    public boolean haCestino() {
-        return false;
-    }
-
-    @Override
     public double calcolaCosto(int minuti) {
         return minuti * tariffa;
     }
 
     @Override
     public double consumoBatteriaPerMinuto() {
-        return 18.0;
+        return 1.5;
     }
 }
